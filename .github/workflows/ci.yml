@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  # ── macOS: Apple model path + full test suite ─────────────────────────────
+  test-macos:
+    name: Test (macOS)
+    runs-on: macos-15  # Update to macOS 26 runner when available
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install mise
+        run: curl https://mise.run | sh && echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Install toolchain
+        run: mise install
+
+      - name: Lint
+        run: make lint
+
+      - name: Build
+        run: make build
+
+      - name: Test (unit + integration)
+        run: swift test --enable-code-coverage
+
+      - name: Check coverage
+        run: |
+          xcrun llvm-cov report \
+            .build/debug/curiosity-journalPackageTests.xctest/Contents/MacOS/curiosity-journalPackageTests \
+            --instr-profile .build/debug/codecov/default.profdata \
+            --ignore-filename-regex="Tests|CLI|\.build" \
+            --use-color | tee coverage.txt
+          # Fail if Core or Redaction coverage < 80%
+          awk '/Sources\/Core|Sources\/Redaction/ { if ($10+0 < 80.0) { print "Coverage below 80%: "$0; exit 1 } }' coverage.txt
+
+  # ── Linux: Ollama fallback path ───────────────────────────────────────────
+  test-linux:
+    name: Test (Linux + Ollama)
+    runs-on: ubuntu-22.04
+    services:
+      ollama:
+        image: ollama/ollama:latest
+        ports:
+          - 11434:11434
+        options: >-
+          --health-cmd "curl -sf http://localhost:11434/api/tags"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 6
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Swift
+        uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.0"
+
+      - name: Pull Ollama model
+        run: |
+          curl -sf http://localhost:11434/api/tags
+          curl -X POST http://localhost:11434/api/pull \
+            -H 'Content-Type: application/json' \
+            -d '{"name":"llama3.2:3b"}' | tail -1
+
+      - name: Lint
+        run: make lint
+
+      - name: Build
+        run: make build
+
+      - name: Test (unit + integration, with Ollama)
+        env:
+          OLLAMA_TEST: "1"
+        run: swift test --enable-code-coverage
+
+      - name: Check coverage
+        run: |
+          llvm-cov report \
+            .build/debug/curiosity-journalPackageTests.xctest \
+            --instr-profile .build/debug/codecov/default.profdata \
+            --ignore-filename-regex="Tests|CLI|\.build" | tee coverage.txt
+          awk '/Sources\/Core|Sources\/Redaction/ { if ($10+0 < 80.0) { print "Coverage below 80%: "$0; exit 1 } }' coverage.txt
+
+  # ── Python: dataset pipeline tests ───────────────────────────────────────
+  python-ci:
+    name: Test (Python dataset pipeline)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: pip install pytest
+
+      - name: Run pytest
+        run: pytest scripts/tests/ -v

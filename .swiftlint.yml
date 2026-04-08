@@ -1,0 +1,23 @@
+included_paths:
+  - Sources
+  - Tests
+
+opt_in_rules:
+  - force_unwrapping
+  - force_try
+  - implicitly_unwrapped_optional
+
+rules:
+  line_length:
+    warning: 120
+    error: 160
+  force_unwrapping:
+    severity: error
+  force_try:
+    severity: error
+  implicitly_unwrapped_optional:
+    severity: error
+
+excluded:
+  - .build
+  - Package.swift

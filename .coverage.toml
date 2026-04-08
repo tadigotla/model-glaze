@@ -1,0 +1,9 @@
+# fastlane codecov
+xcresulttool = true
+
+# Coverage thresholds (checked in CI with xccov)
+[targets.Core]
+min_coverage = 80
+
+[targets.Redaction]
+min_coverage = 80

@@ -1,0 +1,26 @@
+services:
+  # ── Ollama — model inference for Ollama fallback integration tests ─────────
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:11434/api/tags"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  # ── db-fixture — pre-populates a test entries.db for integration tests ─────
+  db-fixture:
+    image: python:3.13-slim
+    volumes:
+      - ./tests/fixtures:/fixtures
+      - ./scripts:/scripts
+    command: >
+      sh -c "pip install -q && python /scripts/generate_fixture_db.py --output /fixtures/entries.db --count 100"
+
+volumes:
+  ollama-models:

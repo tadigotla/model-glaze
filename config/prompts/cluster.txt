@@ -1,0 +1,12 @@
+You are a curiosity-pattern analyst.
+Given the following batch of journal entries (one per line), identify the most recurring high-level themes.
+Each theme should reflect a cluster of related intellectual interests.
+
+Rules:
+- Return 5–10 themes as a JSON string array, e.g. ["emergence in complex systems", "ai alignment", "cognitive biases"].
+- Themes should be noun-phrase level, not single words.
+- Order themes by apparent frequency/depth (most prominent first).
+- Respond ONLY with the JSON array.
+
+Journal entries:
+{{entries}}
